@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Secrets
+_config/.env
+_config/Huggingface_Token.txt
+
+# Where this machine keeps its original recordings (add-from-nas.ps1).
+_config/nas_source.txt
+
+# Runtime state
+_state/
+
+# Meeting data: recordings, audio, transcripts, generated notes and logs.
+# Never committed. The pipeline directories stay in the tree via .gitkeep.
+1_inbox/*
+2_outbox/*
+3_transcripts/*
+4_minutes/*
+5_log/*
+_archive/*
+!1_inbox/.gitkeep
+!2_outbox/.gitkeep
+!3_transcripts/.gitkeep
+!4_minutes/.gitkeep
+!5_log/.gitkeep
+
+# Personal configuration: names, vocabulary and taxonomy of real meetings.
+# Commit the *.example.yaml templates instead.
+_config/people.yaml
+_config/people.learned.yaml
+_config/glossary.yaml
+_config/taxonomy.yaml
+
+# Local tooling and working notes. CLAUDE.md is this machine's operational
+# log - real meeting ids, counts and names - and stays out of the repository.
+.obsidian/
+.claude/settings.local.json
+CLAUDE.md
+Claude_Conversation.txt

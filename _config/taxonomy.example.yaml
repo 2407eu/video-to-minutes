@@ -1,0 +1,40 @@
+# Copy to taxonomy.yaml. The pipeline appends new tags under tags.unsorted for
+# a human to file; everything else is hand-maintained.
+tags:
+  meeting:
+  - meeting/regular
+  - meeting/retrospective
+  - meeting/workshop
+  - meeting/one-on-one
+  - meeting/steering
+  - meeting/vendor
+  - meeting/informal
+  security:
+  - security/vulnerability
+  - security/asset-inventory
+  - security/pentest
+  - security/incident
+  data:
+  - data/cmdb
+  - data/quality
+  - data/ownership
+  org:
+  - org/vendor
+  - org/strategy
+  - org/project
+  ai:
+  - ai/tooling
+  - ai/governance
+  personal:
+  - personal/leave
+  - personal/small-talk
+  unsorted: []
+topics:
+- CMDB
+- Asset Inventory
+- Project Charter
+- Claude Code
+aliases:
+  cmdb: data/cmdb
+  vuln: security/vulnerability
+  retro: meeting/retrospective

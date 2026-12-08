@@ -1,0 +1,7 @@
+# Machine-written. Names the pipeline has seen but that are not yet in
+# people.yaml. Promote them into people.yaml (with aliases and a note)
+# once you know who they are - the naming pass gets better the more of
+# this is filled in. Safe to delete; it will be regenerated.
+unconfirmed:
+- Tove
+- Ravi

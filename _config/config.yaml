@@ -1,0 +1,166 @@
+# Meeting pipeline configuration.
+# `root` defaults to the checkout this file sits in. Set it to an absolute
+# WSL path only if the data directories should live somewhere else.
+
+# root: /mnt/d/Meetings
+
+paths:
+  inbox:        1_inbox
+  outbox:       2_outbox
+  transcripts:  3_transcripts
+  turboscribe_in: 3_transcripts/_turboscribe_in
+  vault:        4_minutes
+  vault_meetings: 4_minutes/Meetings
+  vault_people:   4_minutes/People
+  vault_topics:   4_minutes/Topics
+  logs:         5_log
+  archive:      _archive
+  config:       _config
+  state:        _state
+
+# ---------------------------------------------------------------- stage: audio
+audio:
+  # Mono 16 kHz is what Whisper resamples to internally; 4x smaller than
+  # VLC's 128 kbps joint-stereo default and better suited to ASR.
+  sample_rate: 16000
+  channels: 1
+  bitrate: 64k
+  # Gentle dynamic normalisation lifts quiet remote participants. This is the
+  # single cheapest accuracy win on conference audio. Set to null to disable.
+  filter: dynaudnorm=p=0.9:m=10:s=5
+  # Video extensions picked up from the inbox.
+  extensions: [.mkv, .mp4, .m4v, .mov, .webm]
+  # Shortest source worth converting. OBS leaves a one-frame file behind when a
+  # recording is started and immediately stopped or crashes - 0.033 s, ~100 KB -
+  # and converting that yields an mp3 with no decodable frames, which then fails
+  # in transcribe on every pass. Rejected here instead, with a message that says
+  # what it is. null or 0 disables the check.
+  min_duration_s: 5
+
+# ----------------------------------------------------------- stage: transcribe
+transcribe:
+  model: large-v3
+  # int8_float16 needs ~1.6 GB. Do NOT switch to float16: only ~4.3 GB of the
+  # 8 GB card is free (the Windows desktop holds the rest) and large-v3 in fp16
+  # wants ~4.7 GB, which OOMs. Do NOT switch to distil-large-v3 either: it is
+  # English-only and these meetings are mixed DE/EN.
+  compute_type: int8_float16
+  device: cuda
+  beam_size: 5
+  # Silero VAD. Essential: this is what stops Whisper hallucinating text during
+  # silence, which is most of a video call.
+  vad_filter: true
+  # Stops runaway repetition loops on hour-long audio.
+  condition_on_previous_text: false
+  # null = detect. Detection samples several windows and takes a majority vote
+  # rather than trusting the first 30 s, because calls often open with small
+  # talk in the other language.
+  language: null
+  language_probe_windows: 5
+  language_probe_seconds: 30
+
+diarize:
+  enabled: true
+  model: pyannote/speaker-diarization-community-1
+  # Uses the pipeline's exclusive_speaker_diarization output: one speaker at a
+  # time, which makes merging with Whisper's coarser segments tractable.
+  exclusive: true
+  min_speakers: null
+  max_speakers: null
+
+gpu:
+  # Skip the transcribe stage while the GPU is busy, so the pipeline never
+  # fights you for it. Checked via nvidia-smi.
+  defer_if_busy: true
+  max_utilisation_pct: 25
+  min_free_vram_mb: 2600
+
+# --------------------------------------------------------------- stage: report
+report:
+  # Which backend writes the note:
+  #   claude-api  one Messages API call, no tools. Needs ANTHROPIC_API_KEY in
+  #               _config/.env. Measured on one 93-minute meeting, the agentic
+  #               path below spent 1,647,669 input tokens on a ~29k-token job,
+  #               because every one of its 24 turns resends the harness, the
+  #               skill and the transcript. Single-shot resends nothing.
+  #   claude      headless Claude Code. Has file tools and can update the
+  #               speakers sidecar, but spends an interactive subscription's
+  #               rate limit and costs ~25x as much per note.
+  #   ollama      local, untested, keeps transcript text off the network.
+  backend: claude
+  claude_bin: claude
+  # Hand the model the skill, the reference files and the transcript in the
+  # prompt, and allow it only the Write tool. The agentic default spends 24
+  # turns fetching what the pipeline already has on disk, and each turn resends
+  # everything - 1,647,669 input tokens for a ~30k-token job. Costs nothing to
+  # turn off if a note ever comes out worse for it.
+  inline_context: true
+  # claude-api settings. Sonnet 5 is the deliberate choice for the backlog: the
+  # job is summarising a transcript against a fixed format, not open-ended
+  # reasoning. Compare against the hand-written protocols before trusting it on
+  # a queue.
+  api_model: claude-sonnet-5
+  api_effort: high
+  # A note runs ~6k tokens. Headroom, because hitting the cap truncates it
+  # mid-sentence and report_one raises rather than saving half a note.
+  api_max_tokens: 16000
+  model: null            # null = whatever `claude` defaults to
+  timeout_seconds: 900
+  # Notes per run. null = no cap: one invocation works the queue until it is
+  # empty or the account limit stops it, which is what clears a backlog. This
+  # was 3 while the plan was small and a run could drain the whole window in
+  # minutes; a larger plan makes that unnecessary. Note that a cap counts
+  # ATTEMPTS, not successes, so it is a blast-radius limit as much as a spend
+  # one - set it back to a small number when trying out a change to the report
+  # stage or the skill, so a systemic mistake marks 3 meetings failed instead
+  # of 400. An explicit --limit overrides this either way.
+  # Notes written at the same time. Each one is a `claude -p` subprocess that
+  # spends ~3 minutes waiting on the network, so this is blocked I/O rather than
+  # computation and the speedup is close to linear: 388 notes is ~20 hours at 1,
+  # ~5 at 4. The ceiling is your account limit, not this machine - raising it
+  # burns the same total quota faster rather than costing more, and hitting the
+  # limit just pauses the drain (RateLimited stops the stage cleanly, and
+  # drain.sh retries in 5 minutes). Post-processing is serialised internally, so
+  # people.learned.yaml and taxonomy.yaml stay consistent. 1 = as before.
+  jobs: 4
+  max_per_run: null
+  # Circuit breaker: stop the stage after this many failures in a row. The
+  # account limit already stops the stage cleanly on its own (RateLimited), but
+  # a systemic non-quota break - skill file missing, prompt rejected by the CLI,
+  # a bad edit to report.py - fails in about a second per meeting and would
+  # otherwise mark the entire queue failed, burying the real cause. Consecutive,
+  # so a few genuinely bad transcripts scattered about do not trip it. Raise it
+  # if you are deliberately re-running a batch you know is partly broken;
+  # null or 0 disables it.
+  max_consecutive_failures: 3
+  # Diary log in 5_log/. Off for now: the log is written in the first person, so
+  # a misattributed remark reads as something you said or thought rather than as
+  # an open question, and speaker attribution is not reliable enough for that.
+  # The meeting note keeps its own hedging (`(unclear)`, null names). Set back to
+  # true to resume; existing logs are left untouched either way.
+  write_log: false
+  ollama_model: qwen3:32b
+  ollama_url: http://127.0.0.1:11434
+
+# ------------------------------------------------------------------- retention
+retention:
+  # Move the inbox copy to _archive on success (the original stays on X:).
+  archive_source: true
+  # Days after a meeting reaches `done` before its mp3 / transcripts / archive
+  # copy / state entry are deleted automatically. 0 = as soon as the note is
+  # written. null = keep forever.
+  # Trade-off: once forgotten, a meeting cannot be re-processed with a better
+  # model or a fixed glossary without re-converting from X:.
+  retain_days: 30
+
+# ---------------------------------------------------------------------- retries
+# Stop retrying a meeting after this many failures. Nothing used to consult the
+# `retries` counter, so a permanently broken file was retried on every pass
+# forever - invisible while a queue was draining, a traceback every 60 seconds
+# once it had. This is a floodgate, not a verdict: the meeting stays in `error`
+# and visible in --status, and --force ignores the cap entirely. null disables.
+max_retries: 5
+
+logging:
+  level: INFO
+  keep_runs: 60

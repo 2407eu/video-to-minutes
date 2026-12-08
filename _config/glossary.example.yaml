@@ -1,0 +1,59 @@
+# Copy to glossary.yaml (gitignored) and adapt to your own vocabulary.
+#
+# Domain vocabulary and known mis-hearings.
+#
+# Two distinct mechanisms, do not confuse them:
+#
+#   prompt_terms  -> concatenated into Whisper's `initial_prompt`, which biases
+#                    the decoder toward these spellings. Preventive.
+#   corrections   -> literal string replacements applied AFTER transcription.
+#                    Curative, deterministic, and only safe for unambiguous
+#                    multi-word phrases.
+#
+# RULE for `corrections`: only add a mapping if the left-hand side is not a
+# legitimate word or phrase in its own right. "Cloud Code" -> "Claude Code" is
+# safe because nobody in these meetings says "Cloud Code". "Kilo" -> "Kino" is
+# NOT safe, because Kilo is a real word. Context-dependent fixes belong in
+# `review_candidates` and are left to the report stage, which has the full
+# conversation to reason over.
+
+# ---------------------------------------------------------------------------
+# Fed to Whisper as initial_prompt. Keep under ~200 tokens: this is a decoder
+# hint, not a dictionary, and an over-long prompt degrades output.
+prompt_terms:
+  tooling:
+    - Claude Code
+    - Anthropic
+    - Obsidian
+  security:
+    - attack surface
+    - CVE
+    - vulnerability
+    - Pentesting
+    - CMDB
+    - asset inventory
+  org:
+    - Project Charter
+
+# ---------------------------------------------------------------------------
+# Applied automatically. Case-sensitive unless prefixed with (?i).
+corrections:
+  # Tooling — the most damaging and most frequent error
+  "Cloud Code": "Claude Code"
+  "Cloud-Code": "Claude Code"
+  "(?i)\\bcloud code\\b": "Claude Code"
+
+  # Security terms
+  "Tendesting": "Pentesting"
+
+# ---------------------------------------------------------------------------
+# NOT applied. These are known-suspicious strings whose correct expansion is
+# context-dependent or unconfirmed. The report stage is told to resolve them
+# from context and to mark them "(unclear)" when it cannot.
+#
+# Promote an entry into `corrections` above once you have confirmed it, ideally
+# by listening to the passage.
+review_candidates:
+  - text: "ECCs / CCGs"
+    likely: "CVEs"
+    note: "Appears where vulnerabilities are being discussed. Unconfirmed."

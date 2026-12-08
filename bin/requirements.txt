@@ -1,0 +1,36 @@
+# Install into the venv:
+#   python3 -m venv .venv
+#   .venv/bin/pip install -r bin/requirements.txt
+#
+# Verify afterwards with:
+#   .venv/bin/python bin/tools/check_setup.py
+#
+# On torch and CUDA: the plain PyPI wheels are correct on THIS machine. The
+# driver reports CUDA 13.1, and pip resolves torch 2.13 / torchaudio 2.11 with
+# the cu130 runtime bundled, which works on the GPU as-is.
+#
+# Do NOT force the cu121 index here. Doing so pins torch to 2.5.1 while
+# torchaudio still resolves to 2.11 from PyPI, and the mismatch fails at import
+# with "libcudart.so.13: cannot open shared object file". If you ever do need a
+# specific CUDA build, install torch AND torchaudio from the same index in one
+# command, never one from each.
+#
+# Confirmed working set (2026-08-24):
+#   torch 2.13.0+cu130, torchaudio 2.11.0+cu130, numpy 2.5.2,
+#   faster-whisper 1.2.1, ctranslate2 4.8.1, pyannote.audio 4.0.7
+
+PyYAML>=6.0
+numpy>=1.26
+
+# Transcription. CTranslate2 backend; int8_float16 keeps large-v3 inside the
+# VRAM left free by the Windows desktop.
+faster-whisper>=1.1.0
+
+# Diarization. Requires accepting the licence for
+# pyannote/speaker-diarization-community-1 on Hugging Face. Pulls in torch,
+# torchaudio and lightning.
+pyannote.audio>=4.0.0
+
+# Report stage, `claude-api` backend. Key goes in _config/.env as
+# ANTHROPIC_API_KEY (that file is gitignored, Huggingface_Token.txt is not).
+anthropic>=1.0

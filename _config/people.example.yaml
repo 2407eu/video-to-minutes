@@ -1,0 +1,40 @@
+# Copy to people.yaml (gitignored) and fill in your regular attendees.
+#
+# Known participants. Hand-authored - the pipeline never rewrites this file, so
+# your comments and notes survive. Machine-discovered names land in
+# people.learned.yaml instead; promote them here once you know who they are.
+#
+# Used for two things:
+#   1. Mapping diarization labels (SPEAKER_00, ...) to names.
+#   2. Resolving [[wikilinks]] in the Obsidian vault consistently, so the same
+#      person doesn't end up as [[Ines]], [[ines]] and [[I. Example]].
+#
+# `aliases` catches the spellings ASR actually produces. `note` is free text
+# that helps the naming pass identify someone from context (their role, the
+# topics they own, who they usually appear with). Accuracy here compounds,
+# because the same handful of people recur across every meeting.
+
+people:
+  - name: Mira
+    aliases: [Myra, Meera]
+    note: "The note-taker. First person in all diary log entries."
+    self: true
+
+  - name: Ines
+    aliases: [Inez, Ynes]
+    note: "Leads the reporting project. Usually opens the meeting and sets
+           the agenda."
+
+  - name: Bo
+    aliases: [Bow, Beau]
+    note: "Technical. Rebuilt the reports. Short utterances, often first to
+           greet."
+
+  - name: Priya
+    aliases: [Pria, Preya, Priya Example, Dr. Priya Example, Example]
+    note: "Dr. Priya Example. ASR renders the first name inconsistently; keep
+           the aliases so the vault does not split her into two people."
+
+# Names heard but not yet confirmed as recurring participants.
+unconfirmed:
+  - Omar
